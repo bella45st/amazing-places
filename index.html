@@ -28,13 +28,21 @@ html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Seg
 .pop a.yt{background:#c4302b;color:#fff;border-radius:6px;padding:6px 10px;margin:6px 0 8px;display:inline-block;font-weight:600}.pop a.yt:hover{text-decoration:none;background:#e0392f}
 .pop .note{margin:6px 0}.pop .acc{color:#8b96a8;font-size:12px;margin-top:6px}
 #fit{position:absolute;bottom:24px;left:356px;z-index:2;background:#0d121c;color:#e8ecf3;border:1px solid #2a3446;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+#vid{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:50}
+#vid.on{display:flex}#vbox{width:min(960px,92vw);background:#0d121c;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#vbox .fr{position:relative;padding-top:56.25%}#vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#vbar{display:flex;gap:12px;align-items:center;padding:10px 14px;font-size:14px}#vbar b{flex:1}#vbar a{color:#7fb6ff}
+#vclose{background:#2a3446;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer}
+#tip{font-size:12px;color:#8b96a8;padding:6px 16px 10px}
 @media (max-width:700px){#side{width:100%;height:40%;bottom:auto}#map{inset:40% 0 0 0}#fit{left:12px}}
 </style></head><body>
 <div id="side"><h1>Amazing Places</h1><div class="sub" id="count"></div>
 <input id="q" placeholder="Search places or countries…">
 <div id="list"></div>
+<div id="tip"></div>
 <div class="legend"><span><i class="dot d-exact"></i>At the site</span><span><i class="dot d-approx"></i>Approximate / area</span><span><i class="dot d-unplaced"></i>Not placed yet</span></div></div>
-<div id="map"></div><button id="fit">Show whole globe</button>
+<div id="map"></div>
+<div id="vid"><div id="vbox"><div class="fr"><iframe id="vfr" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div id="vbar"><b id="vt"></b><a id="vext" target="_blank" rel="noopener">Open on YouTube</a><button id="vclose">Close</button></div></div></div><button id="fit">Show whole globe</button>
 <script>/**
  * MapLibre GL JS
  * @license 3-Clause BSD. Full text of license: https://github.com/maplibre/maplibre-gl-js/blob/v5.24.2/LICENSE.txt
@@ -113,7 +121,7 @@ const placed=P.filter(p=>p.lat!=null);
 const gj={type:'FeatureCollection',features:placed.map(p=>({type:'Feature',properties:{n:p.n,name:p.name,k:kind(p)},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}))};
 function popupHtml(p){
  let h=`<div class="pop">${p.img?`<a href="${esc(p.imgsrc)}" target="_blank" rel="noopener" class="ph"><img src="${esc(p.img)}" alt="" onerror="this.parentNode.style.display='none'"></a><div class="credit">Photo: Wikimedia Commons</div>`:''}<h3>${p.n}. ${esc(p.name)}</h3><div class="meta">${esc(p.country)} · ${esc(p.continent)}</div>`;
- h+=`<a class="yt" href="${esc(p.yt)}" target="_blank" rel="noopener">▶ Watch in the video (from ${esc(p.ytlabel)})</a>`;
+ h+=`<a class="yt" data-n="${p.n}" href="${esc(p.yt)}" target="_blank" rel="noopener">▶ Watch in the video (from ${esc(p.ytlabel)})</a>`;
  if(p.note)h+=`<div class="note">${esc(p.note)}</div>`;
  if(p.sheet_note)h+=`<div class="note"><i>Your note: ${esc(p.sheet_note)}</i></div>`;
  for(const [l,u] of p.links)h+=`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`;
@@ -122,7 +130,7 @@ function popupHtml(p){
  return h+`<div class="acc">${ACC[p.prec]}</div></div>`;}
 let popup=null;
 function open(p,fly){document.querySelectorAll('.it').forEach(e=>e.classList.toggle('on',+e.dataset.n===p.n));
- if(p.lat==null){if(popup)popup.remove();document.getElementById('count').innerHTML=esc(p.name)+': '+esc(p.note)+` <a style="color:#ff7a70" href="${esc(p.yt)}" target="_blank" rel="noopener">Watch in the video</a>`;return;}
+ if(p.lat==null){if(popup)popup.remove();document.getElementById('count').innerHTML=esc(p.name)+': '+esc(p.note)+` <a class="yt" data-n="${p.n}" style="color:#ff7a70" href="${esc(p.yt)}" target="_blank" rel="noopener">Watch in the video</a>`;return;}
  if(fly)map.flyTo({center:[p.lon,p.lat],zoom:p.prec==='exact'?13:(p.prec==='approx'?11:7),pitch:p.prec==='exact'?55:30,speed:1.4,curve:1.6,essential:true});
  if(popup)popup.remove();popup=new maplibregl.Popup({offset:10,maxWidth:'320px'}).setLngLat([p.lon,p.lat]).setHTML(popupHtml(p)).addTo(map);}
 map.on('load',()=>{
@@ -139,5 +147,17 @@ function render(q){q=(q||'').toLowerCase();const L=document.getElementById('list
  Object.keys(groups).sort().forEach(g=>{L.insertAdjacentHTML('beforeend',`<div class="grp">${esc(g)} (${groups[g].length})</div>`);
   groups[g].sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>{const d=document.createElement('div');d.className='it';d.dataset.n=p.n;
    d.innerHTML=`${p.img?`<img class="th" loading="lazy" src="${esc(p.img)}" alt="">`:'<div class="th"></div>'}<i class="dot d-${kind(p)}"></i><div>${esc(p.name)}<br><small>${esc(p.country)}</small></div>`;d.onclick=()=>open(p,true);L.appendChild(d);});});}
+
+const VID='dYukUd1dkgE', served=/^https?:$/.test(location.protocol);
+document.getElementById('tip').textContent=served?'Video clips play right here and always start at the right place.':'Tip: open this globe with the "Open Globe" command so video clips start at the right place every time.';
+function closeVid(){document.getElementById('vid').classList.remove('on');document.getElementById('vfr').src='about:blank';}
+document.getElementById('vclose').onclick=closeVid;
+document.getElementById('vid').onclick=e=>{if(e.target.id==='vid')closeVid();};
+addEventListener('keydown',e=>{if(e.key==='Escape')closeVid();});
+document.addEventListener('click',e=>{const a=e.target.closest('a.yt');if(!a||!served)return;e.preventDefault();
+ const p=P.find(x=>x.n===+a.dataset.n);const s=(p.yt.match(/t=(\d+)/)||[])[1]||0;
+ document.getElementById('vfr').src=`https://www.youtube.com/embed/${VID}?start=${s}&autoplay=1&rel=0`;
+ document.getElementById('vt').textContent=p.name+' (from '+p.ytlabel+')';document.getElementById('vext').href=p.yt;
+ document.getElementById('vid').classList.add('on');});
 document.getElementById('q').oninput=e=>render(e.target.value);render();
 </script></body></html>
